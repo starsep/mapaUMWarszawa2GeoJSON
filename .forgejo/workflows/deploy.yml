@@ -3,6 +3,11 @@ name: Deploy to Bunny CDN
 on:
   push: { branches: [gh-pages] }
   workflow_dispatch:
+    inputs:
+      purge-all:
+        description: Purge the whole site from the CDN cache
+        type: boolean
+        default: false
 
 jobs:
   deploy:
@@ -12,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Sync to Bunny and purge CDN cache
-        uses: https://git.starsep.top/starsep/bunny-s3-sync@v1
+        uses: https://git.starsep.top/starsep/bunny-s3-sync@v2
         with:
           s3-endpoint: ${{ secrets.S3_ENDPOINT }}
           s3-access-key-id: ${{ secrets.S3_ACCESS_KEY_ID }}
@@ -20,6 +25,7 @@ jobs:
           s3-bucket: ${{ secrets.S3_BUCKET }}
           bunny-api-key: ${{ secrets.BUNNY_API_KEY }}
           site-url: ${{ secrets.SITE_URL }}
+          purge-all: ${{ inputs.purge-all || false }}
           exclude: |
             /.nojekyll
             /LICENSE
