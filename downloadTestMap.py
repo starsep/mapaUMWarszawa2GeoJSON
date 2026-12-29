@@ -91,7 +91,7 @@ def centerOfBboxGeojsonFeature(feature: dict) -> GeoPoint:
 
 async def downloadDataTestMapa(theme: Theme):
     result = await httpxClient.post(
-        "https://testmapa.um.warszawa.pl/mapviewer/dataserver/DANE_WAWA",
+        "https://mapa.um.warszawa.pl/mapviewer/dataserver/DANE_WAWA",
         headers={
             "Accept-Encoding": "gzip, deflate, br",
             "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",

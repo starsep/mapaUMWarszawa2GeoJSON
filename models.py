@@ -9,7 +9,7 @@ class Theme:
     iconUrl: str | None = None
 
     def defaultIconUrl(self):
-        return f"https://testmapa.um.warszawa.pl/mapviewer/omserver?sty=M.{self.umKey}&w=32&h=32&ds=dane_wawa"
+        return f"https://mapa.um.warszawa.pl/mapviewer/omserver?sty=M.{self.umKey}&w=32&h=32&ds=dane_wawa"
 
     def downloadIconUrl(self):
         return self.iconUrl or self.defaultIconUrl()
