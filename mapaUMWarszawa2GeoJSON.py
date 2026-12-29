@@ -86,9 +86,10 @@ class MapaUMWarszawa2GeoJSON:
         umDataPath = umDataDir / (theme + ".raw")
         if not umDataPath.exists() or not self.cacheEnabled:
             umDataPath.write_text(self.downloadData(theme))
-        umData = json.loads(self.addQuotesToJSONKeys(umDataPath.read_text()))[
-            "foiarray"
-        ]
+        # Allow literal line breaks in quoted map labels.
+        umData = json.loads(
+            self.addQuotesToJSONKeys(umDataPath.read_text()), strict=False
+        )["foiarray"]
         features = []
 
         for point in umData:
