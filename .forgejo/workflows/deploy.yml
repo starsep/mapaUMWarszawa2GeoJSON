@@ -26,6 +26,3 @@ jobs:
           bunny-api-key: ${{ secrets.BUNNY_API_KEY }}
           site-url: ${{ secrets.SITE_URL }}
           purge-all: ${{ inputs.purge-all || false }}
-          exclude: |
-            /.nojekyll
-            /LICENSE
