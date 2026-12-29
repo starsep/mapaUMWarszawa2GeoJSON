@@ -1,18 +1,21 @@
 #!/usr/bin/env -S uv run python
 import json
 import re
+import time
 from hashlib import md5
 from pathlib import Path
 
 import geojson
 import httpx
-import overpy
 from geojson import Feature, FeatureCollection, Point
 from pyproj import CRS, Geod, Transformer
 from tqdm import tqdm
 
 DEFAULT_TAG = ("amenity", "restaurant")
 DISTANCE_THRESHOLD = 100.0
+OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+# overpass-api.de rejects requests without a descriptive User-Agent (HTTP 406)
+USER_AGENT = "mapaUMWarszawa2GeoJSON"
 
 
 httpxClient = httpx.Client(timeout=None)
@@ -23,7 +26,6 @@ class MapaUMWarszawa2GeoJSON:
         self.wgs84Geod = Geod(ellps="WGS84")
         self.transformer = Transformer.from_crs(CRS("epsg:2178"), "wgs84")
         self.cacheEnabled = cacheEnabled
-        self.overpassApi = overpy.Overpass()
 
     @staticmethod
     def addQuotesToJSONKeys(data: str) -> str:
@@ -98,6 +100,22 @@ class MapaUMWarszawa2GeoJSON:
     def elementQuery(overpassQuery: list[tuple[str, str]]):
         return "".join([f'["{tag}"="{value}"]' for (tag, value) in overpassQuery])
 
+    @staticmethod
+    def overpassQuery(query: str, maxRetries: int = 5) -> httpx.Response:
+        # The public Overpass server answers 429 when we send queries too fast,
+        # so wait and try again with a growing delay.
+        for attempt in range(maxRetries + 1):
+            response = httpxClient.post(
+                OVERPASS_URL,
+                data={"data": query},
+                headers={"User-Agent": USER_AGENT},
+            )
+            if response.status_code != 429 or attempt == maxRetries:
+                break
+            time.sleep(15 * 2**attempt)
+        response.raise_for_status()
+        return response
+
     def downloadOverpassData(
         self, overpassQuery: list[tuple[str, str]]
     ) -> FeatureCollection:
@@ -105,6 +123,7 @@ class MapaUMWarszawa2GeoJSON:
         overpassDir.mkdir(exist_ok=True)
         elementQuery = self.elementQuery(overpassQuery)
         query = f"""
+            [out:json];
             area["name"="Warszawa"]["admin_level"=6];
             (
                 nwr{elementQuery}(area);
@@ -114,18 +133,16 @@ class MapaUMWarszawa2GeoJSON:
         queryHash = md5(bytes(query, "utf-8")).hexdigest()
         overpassOutputPath = overpassDir / (queryHash + ".geojson")
         if not overpassOutputPath.exists() or not self.cacheEnabled:
-            overpassResult = self.overpassApi.query(query)
+            response = self.overpassQuery(query)
             features = []
-            for node in overpassResult.nodes:
-                features.append(
-                    Feature(geometry=Point((float(node.lon), float(node.lat))))
-                )
-            for way in overpassResult.ways:
-                features.append(
-                    Feature(
-                        geometry=Point((float(way.center_lon), float(way.center_lat)))
-                    )
-                )
+            for element in response.json()["elements"]:
+                if element["type"] == "node":
+                    lat, lon = element["lat"], element["lon"]
+                elif element["type"] == "way":
+                    lat, lon = element["center"]["lat"], element["center"]["lon"]
+                else:
+                    continue
+                features.append(Feature(geometry=Point((float(lon), float(lat)))))
             geojson.dump(FeatureCollection(features), overpassOutputPath.open("w"))
         return geojson.load(overpassOutputPath.open("r"))
 
