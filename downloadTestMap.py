@@ -25,7 +25,7 @@ from themes import themes
 logger = logging.getLogger(__name__)
 httpxClient = httpx.AsyncClient()
 
-ghPagesDir = Path("gh-pages")
+ghPagesDir = Path("generated")
 testMapDir = ghPagesDir / "testMap"
 iconsDir = ghPagesDir / "icons"
 deduplicatedDir = ghPagesDir / "deduplicated"
