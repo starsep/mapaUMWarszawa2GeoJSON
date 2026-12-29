@@ -9,19 +9,20 @@ from pathlib import Path
 
 import geojson
 import httpx
-from jinja2 import Environment, FileSystemLoader, select_autoescape, StrictUndefined
+from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
+from starsep_utils import (
+    GeoPoint,
+    downloadOverpassData,
+    formatFileSize,
+    removeLikelyDuplicates,
+)
 from tqdm.asyncio import tqdm
 
+from models import Theme, ThemeCollectionResult, ThemeResult
 from osmTags import osmTagsForTheme
-from models import Theme, ThemeResult, ThemeCollectionResult
 from themes import themes
-from starsep_utils import (
-    formatFileSize,
-    GeoPoint,
-    removeLikelyDuplicates,
-    downloadOverpassData,
-)
 
+logger = logging.getLogger(__name__)
 httpxClient = httpx.AsyncClient()
 
 ghPagesDir = Path("gh-pages")
@@ -38,7 +39,7 @@ def _bboxGeojsonGeometry(geometry: dict) -> tuple[GeoPoint, GeoPoint]:
         case "MultiPolygon":
             bboxes = []
             for polygon in coordinates:
-                polygonGeometry = dict(coordinates=polygon, type="Polygon")
+                polygonGeometry = {"coordinates": polygon, "type": "Polygon"}
                 bboxes.append(_bboxGeojsonGeometry(polygonGeometry))
             return (
                 GeoPoint(
@@ -71,7 +72,7 @@ def _bboxGeojsonGeometry(geometry: dict) -> tuple[GeoPoint, GeoPoint]:
             point = GeoPoint(lat=coordinates[1], lon=coordinates[0])
             return point, point
         case t:
-            raise Exception(f"Unsupported geometry type {t}")
+            raise ValueError(f"Unsupported geometry type {t}")
 
 
 @dataclass(frozen=True)
@@ -95,12 +96,12 @@ async def downloadDataTestMapa(theme: Theme):
             "Accept-Encoding": "gzip, deflate, br",
             "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
         },
-        params=dict(
-            t=theme.umKey,
-            include_label_box="false",
-            to_srid="4326",
-            bbox_srid="4326",
-        ),
+        params={
+            "t": theme.umKey,
+            "include_label_box": "false",
+            "to_srid": "4326",
+            "bbox_srid": "4326",
+        },
     )
     result.raise_for_status()
     data = result.json()
@@ -172,7 +173,7 @@ async def processOverpassData(
     result = removeLikelyDuplicates(100, features, overpassResult)
     with outputFile.open("w") as f:
         text = geojson.dumps(
-            dict(features=[x.feature for x in result], type="FeatureCollection")
+            {"features": [x.feature for x in result], "type": "FeatureCollection"}
         )
         f.write(text)
     return formatFileSize(len(text))
@@ -184,7 +185,7 @@ async def processTheme(theme: Theme, themeCollectionName: str) -> ThemeResult | 
         with theme.outputFile(testMapDir=testMapDir).open("w") as f:
             text = geojson.dumps(data)
             f.write(text)
-        osmTags = osmTagsForTheme[theme.umKey] if theme.umKey in osmTagsForTheme else []
+        osmTags = osmTagsForTheme.get(theme.umKey, [])
         return ThemeResult(
             theme=theme,
             size=formatFileSize(len(text)),
@@ -192,8 +193,8 @@ async def processTheme(theme: Theme, themeCollectionName: str) -> ThemeResult | 
             osmTags=osmTags,
             deduplicatedSize=None,
         )
-    except Exception as e:
-        logging.error(f"Failed to download {theme.umKey}: {e}")
+    except Exception:
+        logger.exception(f"Failed to download {theme.umKey}")
         return None
 
 
@@ -205,12 +206,12 @@ async def downloadIcon(theme: Theme):
         response = await httpxClient.get(theme.downloadIconUrl())
         response.raise_for_status()
         if "not found" in response.text:
-            logging.error(f"Icon not found for {theme}")
+            logger.error(f"Icon not found for {theme}")
             return
         with iconPath.open("wb") as f:
             f.write(response.content)
-    except Exception as e:
-        logging.error(f"Failed to download icon for {theme}: {e}")
+    except Exception:
+        logger.exception(f"Failed to download icon for {theme}")
 
 
 async def downloadIcons():
@@ -235,8 +236,8 @@ async def deduplicateThemeData(result: ThemeResult) -> ThemeResult:
             data = geojson.load(f)
         deduplicatedSize = await processOverpassData(theme, data, result.osmTags)
         return dataclasses.replace(result, deduplicatedSize=deduplicatedSize)
-    except Exception as e:
-        logging.error(f"Failed to deduplicate {theme.umKey}: {e}")
+    except Exception:
+        logger.exception(f"Failed to deduplicate {theme.umKey}")
         return result
 
 
@@ -278,11 +279,11 @@ async def main():
     deduplicatedDir.mkdir(exist_ok=True)
     processedThemes = await getThemesData()
     generateHTML(
-        context=dict(
-            generationSeconds=int((datetime.now() - startTime).total_seconds()),
-            startTime=startTime.isoformat(timespec="seconds"),
-            processedThemes=processedThemes,
-        )
+        context={
+            "generationSeconds": int((datetime.now() - startTime).total_seconds()),
+            "startTime": startTime.isoformat(timespec="seconds"),
+            "processedThemes": processedThemes,
+        }
     )
     await downloadIcons()
 

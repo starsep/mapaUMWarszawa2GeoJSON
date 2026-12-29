@@ -1,9 +1,9 @@
 #!/usr/bin/env -S uv run python
 
 from pathlib import Path
-from pyproj import Transformer, CRS
 
 import geojson
+from pyproj import CRS, Transformer
 
 transformer = Transformer.from_crs(CRS("epsg:2178"), "wgs84")
 
@@ -32,7 +32,7 @@ def convertGeojson(inputPath: Path, output: Path):
                 feature.geometry.coordinates = newGeometry
                 break
             case t:
-                raise Exception(f"Unsupported type {t}")
+                raise ValueError(f"Unsupported type {t}")
     with output.open("w") as f:
         geojson.dump(data, f)
 

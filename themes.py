@@ -1,4 +1,4 @@
-from models import ThemeCollection, Theme
+from models import Theme, ThemeCollection
 
 themes = [
     ThemeCollection(

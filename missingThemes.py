@@ -8,6 +8,7 @@ import httpx
 from models import Theme
 from themes import themes
 
+logger = logging.getLogger(__name__)
 httpxClient = httpx.AsyncClient()
 
 
@@ -44,13 +45,13 @@ async def _getTestMapThemesForMap(mapId: str, testMapThemes: set[Theme]):
             continue
         try:
             _parseLayer(layerCollection, testMapThemes)
-        except Exception as e:
-            logging.error(f"Failed to parse layer collection {layerCollection}: {e}")
+        except Exception:
+            logger.exception(f"Failed to parse layer collection {layerCollection}")
         for layer in layerCollection["warstwy"]:
             try:
                 _parseLayer(layer, testMapThemes)
-            except Exception as e:
-                logging.error(f"Failed to parse layer {layer}: {e}")
+            except Exception:
+                logger.exception(f"Failed to parse layer {layer}")
 
 
 async def _getTestMapIds() -> list[str]:
@@ -69,7 +70,7 @@ async def _getTestMapIds() -> list[str]:
             for i in range(len(layers)):
                 for mapGroup in layers[i]["grupyMap"]:
                     mapIds.add(mapGroup["uuidMapy"])
-    return sorted(list(mapIds))
+    return sorted(mapIds)
 
 
 async def getMissingTestMapThemes() -> list[Theme]:
@@ -81,8 +82,8 @@ async def getMissingTestMapThemes() -> list[Theme]:
     for mapId in mapIds:
         try:
             await _getTestMapThemesForMap(mapId, testMapThemes)
-        except Exception as e:
-            print(f"Failed to get layers for {mapId}: {e}")
+        except Exception:
+            logger.exception(f"Failed to get layers for {mapId}")
     return sorted(
         [theme for theme in testMapThemes if theme.umKey not in existingThemeKeys],
         key=lambda theme: theme.umKey,

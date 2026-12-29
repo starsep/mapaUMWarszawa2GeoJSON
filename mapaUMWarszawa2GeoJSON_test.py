@@ -1,5 +1,6 @@
-from mapaUMWarszawa2GeoJSON import MapaUMWarszawa2GeoJSON
 import pytest
+
+from mapaUMWarszawa2GeoJSON import MapaUMWarszawa2GeoJSON
 
 
 def testAddQuotesToJSONKeys_empty():

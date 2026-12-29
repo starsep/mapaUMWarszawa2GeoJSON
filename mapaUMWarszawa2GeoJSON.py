@@ -1,19 +1,15 @@
 #!/usr/bin/env -S uv run python
-import geojson
-from geojson import Feature, Point, FeatureCollection
-from hashlib import md5
-from typing import Tuple, List, Dict
-
-import overpy
-from tqdm import tqdm
-
 import json
 import re
+from hashlib import md5
 from pathlib import Path
 
+import geojson
 import httpx
-from pyproj import Transformer, CRS
-from pyproj import Geod
+import overpy
+from geojson import Feature, FeatureCollection, Point
+from pyproj import CRS, Geod, Transformer
+from tqdm import tqdm
 
 DEFAULT_TAG = ("amenity", "restaurant")
 DISTANCE_THRESHOLD = 100.0
@@ -35,8 +31,8 @@ class MapaUMWarszawa2GeoJSON:
         return r.sub(r'\g<separator>"\g<key>":', data)
 
     @staticmethod
-    def parseTagsFromName(name: str) -> Dict[str, str]:
-        def handleMultilineNames(lines: List[str]) -> List[str]:
+    def parseTagsFromName(name: str) -> dict[str, str]:
+        def handleMultilineNames(lines: list[str]) -> list[str]:
             result = []
             partialResult = None
             for line in lines:
@@ -56,8 +52,8 @@ class MapaUMWarszawa2GeoJSON:
 
         return {
             k: v
-            for k, v in map(
-                lambda x: x.split(": ")[:2], handleMultilineNames(name.split("\n"))
+            for k, v in (
+                x.split(": ")[:2] for x in handleMultilineNames(name.split("\n"))
             )
             if v != ""
         }
@@ -66,18 +62,18 @@ class MapaUMWarszawa2GeoJSON:
     def downloadData(theme: str) -> str:
         return httpxClient.post(
             "https://mapa.um.warszawa.pl/mapviewer/foi",
-            params=dict(
-                request="getfoi",
-                version="1.0",
-                bbox="0:1787369:9500502:9791137",
-                width=760,
-                height=1190,
-                theme=theme,
-                dstsrid=2178,
-                cachefoi="yes",
-                tid="85_311281927602616807",
-                aw="no",
-            ),
+            params={
+                "request": "getfoi",
+                "version": "1.0",
+                "bbox": "0:1787369:9500502:9791137",
+                "width": 760,
+                "height": 1190,
+                "theme": theme,
+                "dstsrid": 2178,
+                "cachefoi": "yes",
+                "tid": "85_311281927602616807",
+                "aw": "no",
+            },
         ).text
 
     def downloadDataWithCache(self, theme: str) -> FeatureCollection:
@@ -99,11 +95,11 @@ class MapaUMWarszawa2GeoJSON:
         return FeatureCollection(features)
 
     @staticmethod
-    def elementQuery(overpassQuery: List[Tuple[str, str]]):
+    def elementQuery(overpassQuery: list[tuple[str, str]]):
         return "".join([f'["{tag}"="{value}"]' for (tag, value) in overpassQuery])
 
     def downloadOverpassData(
-        self, overpassQuery: List[Tuple[str, str]]
+        self, overpassQuery: list[tuple[str, str]]
     ) -> FeatureCollection:
         overpassDir = Path("overpass")
         overpassDir.mkdir(exist_ok=True)
@@ -151,7 +147,7 @@ class MapaUMWarszawa2GeoJSON:
                 features.append(umPoint)
         return FeatureCollection(features)
 
-    def process(self, theme: str, overpassQuery: List[Tuple[str, str]]):
+    def process(self, theme: str, overpassQuery: list[tuple[str, str]]):
         outputData = self.downloadDataWithCache(theme)
         if len(overpassQuery) > 0:
             overpassData = self.downloadOverpassData(overpassQuery=overpassQuery)
@@ -173,7 +169,7 @@ def main():
     SPORT_ATHLETICS = ("sport", "athletics")
     SPORT_UNKNOWN = ("sport", "fake")
     FITNESS_CENTRE = ("leisure", "fitness_centre")
-    dataSets: List[Tuple[str, str]] = [
+    dataSets: list[tuple[str, str]] = [
         ("dane_wawa.I_TOALETY", [("amenity", "toilets")]),
         ("dane_wawa.BOS_ZIELEN_POMNIKI_SM_NEW", [("denotation", "natural_monument")]),
         ("dane_wawa.BOS_ZIELEN_POMNIKI_NEW", [("denotation", "natural_monument")]),
