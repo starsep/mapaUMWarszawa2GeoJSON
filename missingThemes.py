@@ -36,7 +36,7 @@ def _parseLayer(layer, mapaUMThemes: set[Theme]):
 
 async def _getMapaUMThemesForMap(mapId: str, mapaUMThemes: set[Theme]):
     response = await httpxClient.get(
-        f"https://testmapa.um.warszawa.pl/api/modul-mapowy/open/mapy/{mapId}"
+        f"https://mapa.um.warszawa.pl/api/modul-mapowy/open/mapy/{mapId}"
     )
     response.raise_for_status()
     layerCollections = response.json()["content"]["definicjaMapy"]["warstwy"]
@@ -56,7 +56,7 @@ async def _getMapaUMThemesForMap(mapId: str, mapaUMThemes: set[Theme]):
 
 async def _getMapaUMIds() -> list[str]:
     response = await httpxClient.get(
-        "https://testmapa.um.warszawa.pl/api/modul-mapowy/open/kategorie-map/DESKTOPOWA"
+        "https://mapa.um.warszawa.pl/api/modul-mapowy/open/kategorie-map/DESKTOPOWA"
     )
     response.raise_for_status()
     data = response.json()["content"]
