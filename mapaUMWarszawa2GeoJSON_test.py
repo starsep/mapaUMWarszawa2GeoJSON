@@ -20,6 +20,24 @@ def testAddQuotesToJSONKeysTestCase_separatorInValue():
     )
 
 
+@pytest.mark.parametrize("newline", ["\n", r"\n"])
+def testDownloadDataWithCache_multilineName(tmp_path, monkeypatch, newline):
+    monkeypatch.chdir(tmp_path)
+    data = (
+        "{foiarray:[{x:7498101,y:5787262,"
+        f'name:"Lokalizacja: Ochota{newline}Przykładowa ulica"'
+        "}]}"
+    )
+    converter = MapaUMWarszawa2GeoJSON()
+    monkeypatch.setattr(converter, "downloadData", lambda theme: data)
+
+    result = converter.downloadDataWithCache("test")
+
+    assert result["features"][0]["properties"] == {
+        "Lokalizacja": "Ochota\nPrzykładowa ulica"
+    }
+
+
 def testTransformer_example():
     x, y = 5787262, 7498101
     lat, lng = MapaUMWarszawa2GeoJSON().transformer.transform(x, y)
