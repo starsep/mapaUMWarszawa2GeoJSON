@@ -1,7 +1,7 @@
 name: Deploy to Bunny CDN
 
 on:
-  push: { branches: [gh-pages] }
+  push: { branches: [generated] }
   workflow_dispatch:
     inputs:
       purge-all:
