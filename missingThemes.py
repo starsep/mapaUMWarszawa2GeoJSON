@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 httpxClient = httpx.AsyncClient()
 
 
-def _parseLayer(layer, testMapThemes: set[Theme]):
+def _parseLayer(layer, mapaUMThemes: set[Theme]):
     if "szczegolyWarstwy" in layer:
         if "nazwaMVC" not in layer["szczegolyWarstwy"]:
             return
@@ -28,13 +28,13 @@ def _parseLayer(layer, testMapThemes: set[Theme]):
         )
         if theme.iconUrl is not None and theme.iconUrl == theme.defaultIconUrl():
             theme = dataclasses.replace(theme, iconUrl=None)
-        testMapThemes.add(theme)
+        mapaUMThemes.add(theme)
     elif "warstwy" in layer:
         for subLayer in layer["warstwy"]:
-            _parseLayer(subLayer, testMapThemes)
+            _parseLayer(subLayer, mapaUMThemes)
 
 
-async def _getTestMapThemesForMap(mapId: str, testMapThemes: set[Theme]):
+async def _getMapaUMThemesForMap(mapId: str, mapaUMThemes: set[Theme]):
     response = await httpxClient.get(
         f"https://testmapa.um.warszawa.pl/api/modul-mapowy/open/mapy/{mapId}"
     )
@@ -44,17 +44,17 @@ async def _getTestMapThemesForMap(mapId: str, testMapThemes: set[Theme]):
         if "Basic data" in layerCollection["nazwaOficjalna"]["en"]:
             continue
         try:
-            _parseLayer(layerCollection, testMapThemes)
+            _parseLayer(layerCollection, mapaUMThemes)
         except Exception:
             logger.exception(f"Failed to parse layer collection {layerCollection}")
         for layer in layerCollection["warstwy"]:
             try:
-                _parseLayer(layer, testMapThemes)
+                _parseLayer(layer, mapaUMThemes)
             except Exception:
                 logger.exception(f"Failed to parse layer {layer}")
 
 
-async def _getTestMapIds() -> list[str]:
+async def _getMapaUMIds() -> list[str]:
     response = await httpxClient.get(
         "https://testmapa.um.warszawa.pl/api/modul-mapowy/open/kategorie-map/DESKTOPOWA"
     )
@@ -73,25 +73,25 @@ async def _getTestMapIds() -> list[str]:
     return sorted(mapIds)
 
 
-async def getMissingTestMapThemes() -> list[Theme]:
+async def getMissingMapaUMThemes() -> list[Theme]:
     existingThemeKeys = {
         theme.umKey for collection in themes for theme in collection.themes
     }
-    mapIds = await _getTestMapIds()
-    testMapThemes: set[Theme] = set()
+    mapIds = await _getMapaUMIds()
+    mapaUMThemes: set[Theme] = set()
     for mapId in mapIds:
         try:
-            await _getTestMapThemesForMap(mapId, testMapThemes)
+            await _getMapaUMThemesForMap(mapId, mapaUMThemes)
         except Exception:
             logger.exception(f"Failed to get layers for {mapId}")
     return sorted(
-        [theme for theme in testMapThemes if theme.umKey not in existingThemeKeys],
+        [theme for theme in mapaUMThemes if theme.umKey not in existingThemeKeys],
         key=lambda theme: theme.umKey,
     )
 
 
 async def main():
-    missingThemes = await getMissingTestMapThemes()
+    missingThemes = await getMissingMapaUMThemes()
     for theme in missingThemes:
         print(f"{theme},")
 

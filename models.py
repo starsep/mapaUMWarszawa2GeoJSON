@@ -14,8 +14,8 @@ class Theme:
     def downloadIconUrl(self):
         return self.iconUrl or self.defaultIconUrl()
 
-    def outputFile(self, testMapDir: Path):
-        return testMapDir / (self.umKey + ".geojson")
+    def outputFile(self, mapaUMDir: Path):
+        return mapaUMDir / (self.umKey + ".geojson")
 
     def __str__(self):
         return super().__str__().replace(", iconUrl=None", "")

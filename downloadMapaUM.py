@@ -25,10 +25,10 @@ from themes import themes
 logger = logging.getLogger(__name__)
 httpxClient = httpx.AsyncClient()
 
-ghPagesDir = Path("generated")
-testMapDir = ghPagesDir / "testMap"
-iconsDir = ghPagesDir / "icons"
-deduplicatedDir = ghPagesDir / "deduplicated"
+generatedDir = Path("generated")
+mapaUMDir = generatedDir / "mapaUM"
+iconsDir = generatedDir / "icons"
+deduplicatedDir = generatedDir / "deduplicated"
 
 
 # TODO: move to starsep_utils?
@@ -89,7 +89,7 @@ def centerOfBboxGeojsonFeature(feature: dict) -> GeoPoint:
     )
 
 
-async def downloadDataTestMapa(theme: Theme):
+async def downloadDataMapaUM(theme: Theme):
     result = await httpxClient.post(
         "https://mapa.um.warszawa.pl/mapviewer/dataserver/DANE_WAWA",
         headers={
@@ -130,7 +130,7 @@ def generateHTML(context: dict):
         undefined=StrictUndefined,
     )
     template = env.get_template("index.j2")
-    with (ghPagesDir / "index.html").open("w") as f:
+    with (generatedDir / "index.html").open("w") as f:
         f.write(template.render(**context))
 
 
@@ -181,8 +181,8 @@ async def processOverpassData(
 
 async def processTheme(theme: Theme, themeCollectionName: str) -> ThemeResult | None:
     try:
-        data = await downloadDataTestMapa(theme)
-        with theme.outputFile(testMapDir=testMapDir).open("w") as f:
+        data = await downloadDataMapaUM(theme)
+        with theme.outputFile(mapaUMDir=mapaUMDir).open("w") as f:
             text = geojson.dumps(data)
             f.write(text)
         osmTags = osmTagsForTheme.get(theme.umKey, [])
@@ -231,8 +231,8 @@ async def deduplicateThemeData(result: ThemeResult) -> ThemeResult:
     if len(result.osmTags) == 0:
         return result
     try:
-        theme.outputFile(testMapDir=testMapDir)
-        with theme.outputFile(testMapDir=testMapDir).open("r") as f:
+        theme.outputFile(mapaUMDir=mapaUMDir)
+        with theme.outputFile(mapaUMDir=mapaUMDir).open("r") as f:
             data = geojson.load(f)
         deduplicatedSize = await processOverpassData(theme, data, result.osmTags)
         return dataclasses.replace(result, deduplicatedSize=deduplicatedSize)
@@ -275,7 +275,7 @@ async def getThemesData() -> list[ThemeCollectionResult]:
 
 async def main():
     startTime = datetime.now()
-    testMapDir.mkdir(exist_ok=True)
+    mapaUMDir.mkdir(exist_ok=True)
     deduplicatedDir.mkdir(exist_ok=True)
     processedThemes = await getThemesData()
     generateHTML(
@@ -289,5 +289,5 @@ async def main():
 
 
 if __name__ == "__main__":
-    ghPagesDir.mkdir(exist_ok=True)
+    generatedDir.mkdir(exist_ok=True)
     asyncio.run(main())
