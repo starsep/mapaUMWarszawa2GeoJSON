@@ -5,6 +5,7 @@ pkgs.mkShell {
   packages = with pkgs; [
     python313
     uv
+    just
   ];
   env.LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath [
     pkgs.stdenv.cc.cc.lib
